@@ -1,4 +1,4 @@
-// neko fixed.2：设置面板模块化▼分组 + 模块边框分隔 + 长说明断短句分行 + 预设思维链标签联动
+// neko fixed.3：设置面板模块化▼分组 + 模块边框分隔 + 长说明断短句分行 + 预设思维链标签联动
 // 只改显示层与 tableConfig 标签变量，不动填表数据逻辑。
 const GROUPS = [
   ['当前表格', /当前表格|表格视图|前端表格|状态栏/],
@@ -150,117 +150,133 @@ function highlightValues(root) {
 window.__nekoMem = { groupSettings, syncPresetTags, splitLongText, highlightValues };
 
 
-// ===== fixed.2 人格翻译并入插件（不再单独脚本）=====
-// 性格格默认只显当前系统翻译，非当前模块隐藏不占位；↔切原文/翻译；
-// 点格展开双行多列对照（上原文下翻译）+说明书折叠；一项一行边框对齐。只改显示不改数据。
-const P_BIG5 = { O:['经验开放性','创新/好奇','一致/谨慎'], C:['尽责性','高效/有序','奢侈/粗心'], E:['外向性','开朗/活力','独处/矜持'], A:['亲和性','友善/同情','批判/挑剔'], N:['神经质','敏感/紧张','坚韧/自信'] };
-const P_ENNEA = {1:'改革者',2:'助人者',3:'成就者',4:'浪漫者',5:'观察者',6:'忠诚者',7:'享乐者',8:'挑战者',9:'和平者'};
-const P_ZONE = {2:'心区',3:'心区',4:'心区',5:'脑区',6:'脑区',7:'脑区',8:'腹区',9:'腹区',1:'腹区'};
-const P_JF = {S:'知觉',N:'直觉',T:'思维',F:'情感'}, P_JA = {i:'内倾',e:'外倾'}, P_JPOS = ['主导','辅助','第三','劣势'];
-const P_MBTI = [{E:'外向',I:'内向'},{S:'实感',N:'直觉'},{T:'思考',F:'情感'},{J:'判断',P:'感知'}];
-const P_NAME = {big5:'大五人格',ennea:'九型人格',jung:'荣格八维',mbti:'MBTI'};
+// ===== fixed.3 人格翻译（样本定版）=====
+// 性格格直接夺舍紧凑翻译，右上角橙色↔切原文/翻译。检测到哪套翻哪套：
+// 大五 O中/C中/E高/A高/N中 → 开放:中,尽责:中, / 外向:高,宜人:高, / 神经质:中
+// 荣格/九型/MBTI 同款紧凑进格。无模块、无展开、无说明书、无双行对照。只改显示不改数据。
+const P_BIG5 = { O: '开放', C: '尽责', E: '外向', A: '宜人', N: '神经质'};
+const P_ENNEA = { 1: '改革', 2: '助人', 3: '成就', 4: '浪漫', 5: '观察', 6: '忠诚', 7: '享乐', 8: '挑战', 9: '和平'};
+const P_JF = { S: '知觉', N: '直觉', T: '思维', F: '情感'}, P_JA = { i: '内倾', e: '外倾'};
+const P_MBTI = [{ E: '外向', I: '内向'}, { S: '实感', N: '直觉'}, { T: '思考', F: '情感'}, { J: '判断', P: '感知'}];
 const pStyle = document.createElement('style');
 pStyle.textContent = `
-.neko-pers{position:relative;box-sizing:border-box;max-width:100%;border:1px solid var(--SmartThemeBorderColor,#555);border-radius:4px;padding:6px 26px 6px 8px;cursor:pointer}
-.neko-pers-toggle{position:absolute;top:2px;right:2px;border:1px solid var(--SmartThemeBorderColor,#555);background:var(--SmartThemeBlurTintColor,transparent);color:inherit;border-radius:4px;cursor:pointer;padding:0 5px;line-height:1.5;box-shadow:0 0 4px var(--SmartThemeQuoteColor,#7fd4ff)}
-.neko-pers-line{display:block;line-height:1.6;white-space:nowrap}
-.neko-pers-expand{display:none;margin-top:6px}
-.neko-pers.open .neko-pers-expand{display:block}
-.neko-pers-grid{display:grid;gap:0;border:1px solid var(--SmartThemeBorderColor,#555);margin:4px 0}
-.neko-pers-grid>div{border-right:1px solid var(--SmartThemeBorderColor,#555);border-bottom:1px solid var(--SmartThemeBorderColor,#555);padding:2px 6px;text-align:center;white-space:normal;word-break:break-all;min-width:0}
-.neko-pers-mod{border:1px solid var(--SmartThemeBorderColor,#555);border-radius:4px;margin:4px 0;padding:0 8px}
-.neko-pers-mod>summary{cursor:pointer;padding:4px 0;font-weight:700}
-.neko-pers-manual{border-top:1px dashed var(--SmartThemeBorderColor,#555);margin-top:4px;padding-top:2px}
-.neko-pers-manual>summary{cursor:pointer;opacity:.85}
-@media(max-width:600px){.neko-pers-line{white-space:normal}.neko-pers-grid>div{padding:2px 3px;font-size:.92em}}`;
+.neko-pers{position:relative;box-sizing:border-box;max-width:100%;padding-right:22px}
+.neko-pers-toggle{position:absolute;top:0;right:0;border:0;background:transparent;color:#f59e0b;font-size:1.15em;font-weight:700;cursor:pointer;padding:0 2px;line-height:1.2}
+.neko-pers-toggle:focus-visible{outline:1px solid #f59e0b;outline-offset:1px}
+.neko-pers-text{white-space:pre-line;word-break:break-word;line-height:1.5}`;
 document.head.appendChild(pStyle);
 
-function pParse(text){
-  const out=[]; const taken=[];
-  const push=(type,code,items,manual)=>{out.push({type,code,items,manual});};
-  let m;
-  const reB=/(?<![A-Za-z])(?:[OCEAN](?:极高|极低|高|中|低)(?:\s*[/、,，]\s*)?){3,5}(?![A-Za-z])/g;
-  while((m=reB.exec(text))){const parts=[...m[0].matchAll(/([OCEAN])(极高|极低|高|中|低)/g)];
-    push('big5',m[0],parts.map(([c,t,l])=>[c+l,P_BIG5[t][0]+':'+l]),
-      parts.map(([c,t,l])=>`${c}=${P_BIG5[t][0]}·${l}${l==='中'?'':`（${l.includes('高')?P_BIG5[t][1]:P_BIG5[t][2]}）`}`).join('｜'));taken.push(m.index);}
-  const reE=/(?<![0-9A-Za-z])([1-9])([1-9])([1-9])_([1-9])w([1-9])(?![0-9A-Za-z])/g;
-  while((m=reE.exec(text))){const[,a,b,c,,w]=m;
-    push('ennea',m[0],[[ '主型'+a,P_ENNEA[a]],['次型'+b,P_ENNEA[b]],['末型'+c,P_ENNEA[c]],['翼型'+w,P_ENNEA[w]]],
-      `主型${a}${P_ENNEA[a]}（${P_ZONE[a]}）｜次型${b}${P_ENNEA[b]}（${P_ZONE[b]}）｜末型${c}${P_ENNEA[c]}（${P_ZONE[c]}）｜翼型${w}${P_ENNEA[w]}`);}
-  const reJ=/(?<![A-Za-z])([SNTF][ie])(?:\s*\/\s*([SNTF][ie])){3}(?![A-Za-z])/g;
-  while((m=reJ.exec(text))){const parts=m[0].split('/').map(s=>s.trim());
-    push('jung',m[0],parts.map((p,i)=>[p,P_JPOS[i]+':'+P_JA[p[1]]+P_JF[p[0]]]),
-      parts.map((p,i)=>`${P_JPOS[i]}${p}=${P_JA[p[1]]}${P_JF[p[0]]}`).join('｜'));}
-  const reM=/(?<![A-Za-z])([EI][SN][TF][JP])(?![A-Za-z])/g;
-  while((m=reM.exec(text))){const code=m[1];
-    push('mbti',code,[...code].map((ch,i)=>[ch,P_MBTI[i][ch]]),[...code].map((ch,i)=>`${ch}${P_MBTI[i][ch]}`).join('·'));}
-  return out;
+// 每两个一项一行，行尾带逗号（最后一项不带），照样本断句
+function pCompact(items) {
+const lines = [];
+for (let i = 0; i < items.length; i += 2) {
+const pair = items.slice(i, i + 2);
+lines.push(pair.join(',') + (i + 2 < items.length? ',': ''));
 }
-function pCurrent(codes){
-  try{
-    const v=window.SillyTavern?.getContext?.()?.variables?.local?.get?.('tableConfigCharacterPersonalityName');
-    const t=String(v||'');
-    if(/大五/.test(t))return'big5'; if(/荣格/.test(t))return'jung';
-    if(/九型|Tritype/i.test(t))return'ennea'; if(/MBTI/i.test(t))return'mbti';
-  }catch(e){}
-  const txt=document.body?.textContent||'';
-  const mm=txt.match(/tableConfigCharacterPersonalityName\s*[:：]\s*([^\n\r]{0,30})/);
-  if(mm){if(/大五/.test(mm[1]))return'big5';if(/荣格/.test(mm[1]))return'jung';if(/九型/.test(mm[1]))return'ennea';if(/MBTI/i.test(mm[1]))return'mbti';}
-  return codes[0]?.type||'big5';
+return lines.join('\n');
 }
-function pGrid(entry){
-  const g=document.createElement('div');g.className='neko-pers-grid';
-  g.style.gridTemplateColumns=`repeat(${entry.items.length},minmax(0,1fr))`;
-  for(const [code] of entry.items){const d=document.createElement('div');d.textContent=code;g.appendChild(d);}
-  for(const [,trans] of entry.items){const d=document.createElement('div');d.textContent=trans;g.appendChild(d);}
-  return g;
+
+function pParse(text) {
+const out = [];
+let m;
+// 大五：O中/C中/E高/A高/N中（水平只取一次，防 O高高 重复）
+const reB = /(?<![A-Za-z])(?:[OCEAN]\s*[:：]?\s*(?:极高|极低|高|中|低)(?:\s*[/、,，;；]\s*)?){3,5}(?![A-Za-z])/g;
+while ((m = reB.exec(text))) {
+const parts = [...m[0].matchAll(/([OCEAN])\s*[:：]?\s*(极高|极低|高|中|低)/g)];
+const seen = new Set();
+const items = [];
+for (const [, t, l] of parts) {
+if (seen.has(t)) continue;
+seen.add(t);
+items.push(P_BIG5[t] + ':' + l);
 }
-function pTransform(cell){
-  if(cell.dataset.nekoPers)return false;
-  const text=(cell.textContent||'').trim();
-  if(!text||text.length>300)return false;
-  const codes=pParse(text);
-  if(!codes.length)return false;
-  const current=pCurrent(codes);
-  const cur=codes.find(c=>c.type===current)||codes[0];
-  cell.dataset.nekoPers='1'; cell.dataset.nekoPersOrig=text;
-  const wrap=document.createElement('div');wrap.className='neko-pers';wrap.dataset.mode='trans';
-  const btn=document.createElement('button');btn.type='button';btn.className='neko-pers-toggle';btn.textContent='↔';
-  btn.title='切原文/翻译';btn.setAttribute('aria-label','切原文/翻译');
-  const main=document.createElement('div');main.className='neko-pers-main';
-  for(const [,trans] of cur.items){const s=document.createElement('span');s.className='neko-pers-line';s.textContent=trans;main.appendChild(s);}
-  const orig=document.createElement('div');orig.className='neko-pers-orig';orig.style.display='none';orig.textContent=text;
-  const expand=document.createElement('div');expand.className='neko-pers-expand';
-  const curMod=document.createElement('div');curMod.className='neko-pers-mod';
-  const curTitle=document.createElement('div');curTitle.textContent=P_NAME[cur.type]+' 对照';curTitle.style.fontWeight='700';
-  curMod.append(curTitle,pGrid(cur));expand.appendChild(curMod);
-  for(const c of codes.filter(x=>x.type!==cur.type)){
-    const d=document.createElement('details');d.className='neko-pers-mod';
-    const s=document.createElement('summary');s.textContent=P_NAME[c.type];
-    d.append(s,pGrid(c));expand.appendChild(d);
-  }
-  const manual=document.createElement('details');manual.className='neko-pers-manual';
-  const ms=document.createElement('summary');ms.textContent='说明书';
-  const mb=document.createElement('div');
-  for(const c of codes){const s=document.createElement('span');s.className='neko-pers-line';s.textContent=P_NAME[c.type]+'：'+c.manual;mb.appendChild(s);}
-  manual.append(ms,mb);expand.appendChild(manual);
-  btn.addEventListener('click',e=>{e.stopPropagation();
-    const toOrig=wrap.dataset.mode==='trans';wrap.dataset.mode=toOrig?'orig':'trans';
-    main.style.display=toOrig?'none':'';orig.style.display=toOrig?'':'none';});
-  wrap.addEventListener('click',()=>wrap.classList.toggle('open'));
-  wrap.append(btn,main,orig,expand);
-  cell.textContent='';cell.appendChild(wrap);
-  return true;
+if (items.length >= 3) out.push({ type: 'big5', code: m[0], index: m.index, text: pCompact(items)});
 }
-function pScan(){
-  if(document.hidden)return 0;
-  let n=0;
-  document.querySelectorAll('.tableDom td,.sheet-table td,.table-preview-bar td,table td').forEach(td=>{try{if(pTransform(td))n++;}catch(e){}});
-  return n;
+// 九型：793_7w8 → 主型7享乐,次型9和平, / 末型3成就,翼型8挑战
+const reE = /(?<![0-9A-Za-z])([1-9])([1-9])([1-9])_([1-9])w([1-9])(?![0-9A-Za-z])/g;
+while ((m = reE.exec(text))) {
+const [, a, b, c,, w] = m;
+out.push({ type: 'ennea', code: m[0], index: m.index, text: pCompact(['主型' + a + P_ENNEA[a], '次型' + b + P_ENNEA[b], '末型' + c + P_ENNEA[c], '翼型' + w + P_ENNEA[w]])});
 }
-let pDeb=null;
-const pObs=new MutationObserver(()=>{clearTimeout(pDeb);pDeb=setTimeout(pScan,400);});
-pObs.observe(document.body,{childList:true,subtree:true});
-setInterval(pScan,10000);
-setTimeout(pScan,600);
-window.__nekoMemPersonality={pParse,pCurrent,pScan};
+// 荣格：Ne/Fi/Te/Si → 外倾直觉,内倾情感, / 外倾思维,内倾知觉
+const reJ = /(?<![A-Za-z])([SNTF][ie])(?:\s*[/、,，]\s*([SNTF][ie])){3}(?![A-Za-z])/g;
+while ((m = reJ.exec(text))) {
+const parts = [...m[0].matchAll(/([SNTF])([ie])/g)];
+out.push({ type: 'jung', code: m[0], index: m.index, text: pCompact(parts.map(([, f, a]) => P_JA[a] + P_JF[f]))});
+}
+// MBTI：ENFP → 外向,直觉, / 情感,感知
+const reM = /(?<![A-Za-z])([EI][SN][TF][JP])(?![A-Za-z])/g;
+while ((m = reM.exec(text))) {
+const code = m[1];
+out.push({ type: 'mbti', code, index: m.index, text: pCompact([...code].map((ch, i) => P_MBTI[i][ch]))});
+}
+return out.sort((x, y) => x.index - y.index);
+}
+
+function pCurrentType() {
+try {
+const v = window.SillyTavern?.getContext?.()?.variables?.local?.get?.('tableConfigCharacterPersonalityName');
+const t = String(v || '');
+if (/大五/.test(t)) return 'big5';
+if (/荣格/.test(t)) return 'jung';
+if (/九型|Tritype/i.test(t)) return 'ennea';
+if (/MBTI/i.test(t)) return 'mbti';
+} catch (e) {}
+return null;
+}
+
+function pTransform(cell) {
+if (cell.dataset.nekoPers) return false;
+const text = (cell.textContent || '').trim();
+if (!text || text.length > 300) return false;
+const codes = pParse(text);
+if (!codes.length) return false;
+// 只夺舍纯人格代码格：去掉代码与分隔/标签后剩太多正文就不动，防吞正文
+let residual = text;
+for (const c of codes) residual = residual.replace(c.code, ' ');
+residual = residual.replace(/大五人格|九型人格|荣格八维|MBTI|大五|九型|荣格|性格|人格|[\s/、,，;；:：|｜()（）\[\]<>《》_-]/g, '');
+if (residual.length > 4) return false;
+// 当前系统排最前，其余检测到的同款紧凑跟在后面，不加模块标题
+const cur = pCurrentType();
+const ordered = cur? [...codes.filter(c => c.type === cur),...codes.filter(c => c.type!== cur)]: codes;
+const translated = ordered.map(c => c.text).join('\n');
+cell.dataset.nekoPers = '1';
+cell.dataset.nekoPersOrig = text;
+const wrap = document.createElement('div');
+wrap.className = 'neko-pers';
+wrap.dataset.mode = 'trans';
+const btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'neko-pers-toggle';
+btn.textContent = '↔';
+btn.title = '切原文/翻译';
+btn.setAttribute('aria-label', '切原文/翻译');
+const body = document.createElement('span');
+body.className = 'neko-pers-text';
+body.textContent = translated;
+btn.addEventListener('click', e => {
+e.stopPropagation();
+const toOrig = wrap.dataset.mode === 'trans';
+wrap.dataset.mode = toOrig? 'orig': 'trans';
+body.textContent = toOrig? text: translated;
+});
+wrap.append(btn, body);
+cell.textContent = '';
+cell.appendChild(wrap);
+return true;
+}
+
+function pScan() {
+if (document.hidden) return 0;
+let n = 0;
+document.querySelectorAll('.tableDom td,.sheet-table td,.table-preview-bar td,table td').forEach(td => {
+try { if (pTransform(td)) n++;} catch (e) {}
+});
+return n;
+}
+let pDeb = null;
+const pObs = new MutationObserver(() => { clearTimeout(pDeb); pDeb = setTimeout(pScan, 400);});
+pObs.observe(document.body, { childList: true, subtree: true});
+setInterval(pScan, 10000);
+setTimeout(pScan, 600);
+window.__nekoMemPersonality = { pParse, pCompact, pScan};
